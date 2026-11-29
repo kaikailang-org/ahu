@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/) once 1.0.0 ships.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
 ### Added
 
 - **`ignore.Stack`**, with `at_root`, `enter` and `ignored`, applies the
