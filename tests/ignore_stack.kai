@@ -1,0 +1,80 @@
+# ahu.ignore — a caller's own walk over a `Stack`: it stops at nested
+# repositories, names them, and hides what the ignore files hide.
+
+import ahu.ignore
+import fs.dir
+import fs.dir.{DirEntry, EntryDir, EntryFile}
+import fs.file
+import os.env
+
+fn root() : String = "build/ignore_stack_tree"
+
+fn make_dir(p: String) : Unit / File = match dir.create_dir(p) {
+  _ -> ()
+}
+
+fn put(p: String, text: String) : Unit / File = match file.write(p, text) {
+  _ -> ()
+}
+
+fn plant() : Unit / File {
+  let repo = root() ++ "/repo"
+  list.each(
+    [
+      "build",
+      root(),
+      repo,
+      repo ++ "/.git",
+      repo ++ "/src",
+      repo ++ "/target",
+      repo ++ "/vendor",
+      repo ++ "/vendor/dep",
+      repo ++ "/vendor/dep/.git"
+    ],
+    make_dir
+  )
+  put(repo ++ "/.gitignore", "target/\n*.log\n")
+  put(repo ++ "/src/.gitignore", "!keep.log\n")
+  put(repo ++ "/src/keep.log", "")
+  put(repo ++ "/src/main.kai", "")
+  put(repo ++ "/src/trace.log", "")
+  put(repo ++ "/target/out.bin", "")
+  put(repo ++ "/vendor/dep/lib.kai", "")
+}
+
+fn by_name(a: DirEntry, b: DirEntry) : Int =
+  if a.name < b.name { -1 } else if b.name < a.name { 1 } else { 0 }
+
+fn visit(d: String, stack: ignore.Stack) : Unit / Stdout + File = match dir.list_entries(d) {
+  Err(e) -> Stdout.print(e)
+  Ok(entries) ->
+    list.each(list.sort_by(entries, by_name), e => step(d ++ "/" ++ e.name, e, stack))
+}
+
+fn step(p: String, e: DirEntry, stack: ignore.Stack) : Unit / Stdout + File = match e.kind {
+  EntryDir ->
+    if e.name == ".git" or ignore.ignored(stack, p, true) {
+      ()
+    } else if file.exists(p ++ "/.git") {
+      Stdout.print("  nested repository: " ++ p)
+    } else {
+      visit(p, ignore.enter(stack, p))
+    }
+  EntryFile -> if ignore.ignored(stack, p, false) { () } else { Stdout.print("  " ++ p) }
+  _ -> ()
+}
+
+fn walk_from(start: String) : Unit / Stdout + File + Env {
+  Stdout.print(start)
+  visit(start, ignore.at_root(start))
+}
+
+fn main() : Int / Stdout + File + Env {
+  plant()
+  let _ = env.set("HOME", root())
+  let _ = env.unset("XDG_CONFIG_HOME")
+  let _ = env.unset("GIT_CONFIG_GLOBAL")
+  walk_from(root() ++ "/repo")
+  walk_from(root() ++ "/repo/src")
+  0
+}

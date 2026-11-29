@@ -6,6 +6,12 @@ to [Semantic Versioning](https://semver.org/) once 1.0.0 ships.
 
 ## [Unreleased]
 
+### Added
+
+- **`ignore.Stack`**, with `at_root`, `enter` and `ignored`, applies the
+  ignore files with `ahu.ignore`'s precedence to a walk of the caller's
+  own. See `docs/ignore.md`.
+
 ## [0.7.0] - 2026-11-26
 
 ### Added

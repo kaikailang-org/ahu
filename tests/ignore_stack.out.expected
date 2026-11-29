@@ -1,0 +1,10 @@
+build/ignore_stack_tree/repo
+  build/ignore_stack_tree/repo/.gitignore
+  build/ignore_stack_tree/repo/src/.gitignore
+  build/ignore_stack_tree/repo/src/keep.log
+  build/ignore_stack_tree/repo/src/main.kai
+  nested repository: build/ignore_stack_tree/repo/vendor/dep
+build/ignore_stack_tree/repo/src
+  build/ignore_stack_tree/repo/src/.gitignore
+  build/ignore_stack_tree/repo/src/keep.log
+  build/ignore_stack_tree/repo/src/main.kai

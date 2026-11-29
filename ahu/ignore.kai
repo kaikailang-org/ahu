@@ -224,23 +224,33 @@ fn frame(dir: String, above: Bool) : Frame / File {
   }
 }
 
-# What a walk carries to judge a path: the frames from the path's
-# directory up, deepest first, the global excludes, and where the root
-# sits in absolute terms.
-type Stack = { frames: [Frame], global: Matcher, root: String, absolute_root: String }
+#[doc("""
+The ignore files in force at one directory of a walk: its own, those of
+the directories above it and the global excludes file. `at_root` makes
+the first and `enter` the one below.
+""")]
+pub type Stack = {
+  priv frames: [Frame],
+  priv global: Matcher,
+  priv root: String,
+  priv absolute_root: String
+}
 
 type Seen = { ignore: Verdict, git: Verdict, exclude: Verdict, saw_git: Bool }
 
 fn first(v: Verdict, m: Matcher, p: String, is_dir: Bool) : Verdict =
   if v == Unmatched { matched(m, p, is_dir) } else { v }
 
-fn absolute_of(s: Stack, p: String) : String {
-  let base = if s.root == "." { "./" } else { s.root ++ "/" }
-  match string.drop_prefix(p, base) {
-    Some(rest) -> path.join(s.absolute_root, rest)
-    None -> if p == s.root { s.absolute_root } else { p }
+# Under the root `.`, paths come with or without a leading `./`.
+fn absolute_of(s: Stack, p: String) : String =
+  if s.root == "." and (not string.starts_with(p, "/")) {
+    path.join(s.absolute_root, strip_dot_slash(p))
+  } else {
+    match string.drop_prefix(p, s.root ++ "/") {
+      Some(rest) -> path.join(s.absolute_root, rest)
+      None -> if p == s.root { s.absolute_root } else { p }
+    }
   }
-}
 
 fn has_rules(f: Frame) : Bool =
   not (is_empty(f.ignore) and is_empty(f.git) and is_empty(f.exclude))
@@ -260,8 +270,14 @@ fn step(s: Stack, p: String, is_dir: Bool, any_git: Bool, seen: Seen, f: Frame) 
   }
 }
 
-# Whether the ignore files hide a path.
-fn ignored(s: Stack, p: String, is_dir: Bool) : Bool {
+#[doc("""
+Whether the ignore files hide `p`, a path under the stack's directory.
+`p` is the root as given to `at_root`, then `/` and each name below it.
+It does not ask about the directories above `p`: a walk that does not
+enter a hidden directory never asks about what is inside. `.git` is not
+hidden by this.
+""")]
+pub fn ignored(s: Stack, p: String, is_dir: Bool) : Bool {
   let any_git = list.any(s.frames, f => f.has_git)
   let start = Seen { ignore: Unmatched, git: Unmatched, exclude: Unmatched, saw_git: false }
   let seen = s.frames |> list.foldl(start, (acc, f) => step(s, p, is_dir, any_git, acc, f))
@@ -270,8 +286,11 @@ fn ignored(s: Stack, p: String, is_dir: Bool) : Bool {
   verdict == Some(Ignored)
 }
 
-# The stack below a directory: its frame on top.
-fn enter(s: Stack, dir: String) : Stack / File =
+#[doc("""
+The stack for the directory `dir`, a child of the stack's directory,
+written as `ignored` takes paths.
+""")]
+pub fn enter(s: Stack, dir: String) : Stack / File =
   Stack { ...s, frames: [frame(dir, false), ...s.frames] }
 
 fn unquote(v: String) : String =
@@ -350,14 +369,18 @@ fn ancestors(p: String, acc: [String]) : [String] {
   if up == "" or up == p { list.reverse(acc) } else { ancestors(up, [up, ...acc]) }
 }
 
-# The stack at a walk's root: the root's own frame, then the frames of
-# the directories above it, deepest first.
-fn at_root(root: String, absolute_root: String) : Stack / File + Env {
+#[doc("""
+The stack for a walk that starts at the directory `root`. The ignore
+files of the directories above it are looked up from its canonical path.
+""")]
+pub fn at_root(root: String) : Stack / File + Env {
+  let r = strip_trailing_slash(root)
+  let absolute_root = real(r)
   let above = ancestors(absolute_root, []) | (d => frame(d, true))
   Stack {
-    frames: [frame(root, false), ...above],
+    frames: [frame(r, false), ...above],
     global: global_matcher(),
-    root: root,
+    root: r,
     absolute_root: absolute_root
   }
 }
@@ -436,8 +459,7 @@ pub fn walk_skipping(root: String, skip: (String, Bool) -> Bool) : Walked / File
   if is_file(r) {
     Walked { files: [r], errors: [] }
   } else {
-    let start = at_root(r, real(r))
-    let found = visit_dir(Walk { skip: skip }, r, start, Walked { files: [], errors: [] })
+    let found = visit_dir(Walk { skip: skip }, r, at_root(r), Walked { files: [], errors: [] })
     Walked { files: list.reverse(found.files), errors: list.reverse(found.errors) }
   }
 }
