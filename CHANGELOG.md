@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/) once 1.0.0 ships.
 
 ## [Unreleased]
 
+### Added
+
+- ahu is licensed under either of MIT or Apache-2.0, at your option.
+
 ## [0.8.0] - 2026-11-29
 
 ### Added
